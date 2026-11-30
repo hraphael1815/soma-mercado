@@ -41,9 +41,14 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .orc-txt{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-family:var(--num);font-variant-numeric:tabular-nums}
 #falta{font-size:18px;font-weight:700}
 #falta.estouro{color:#ff9b87}
+.pct{font-size:12px;font-weight:700;border-radius:999px;padding:1px 7px;margin-left:6px;vertical-align:2px;background:color-mix(in srgb,var(--display-ink) 16%,transparent)}
+.pct.atencao{color:#f1dc7a}.pct.alerta{color:#f5c470}.pct.estouro{color:#ff9b87}
+.previa{margin:-4px 0 0;min-height:1.4em;font-family:var(--num);font-size:13px;color:var(--muted);text-align:right;font-variant-numeric:tabular-nums}
+.previa b{color:var(--ink)}
 .orc-lim{background:transparent;border:0;color:var(--display-ink);opacity:.8;font-family:var(--num);font-size:14px;cursor:pointer;padding:4px 0;white-space:nowrap}
 .barra{height:6px;border-radius:3px;background:color-mix(in srgb,var(--display-ink) 18%,transparent);margin-top:6px;overflow:hidden}
 .barra i{display:block;height:100%;width:0;background:var(--accent);border-radius:3px;transition:width .25s}
+.barra i.atencao{background:#d9c35a}
 .barra i.alerta{background:#e8b04a}
 .barra i.estouro{background:#ff9b87}
 .orc-edit{display:grid;grid-template-columns:1fr auto auto;gap:8px}
@@ -122,7 +127,7 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
       <div class="orc" id="orc">
         <button type="button" class="orc-def" id="orcBtn">Definir quanto quero gastar</button>
         <div class="orc-info" id="orcInfo" hidden>
-          <div class="orc-txt"><span id="falta">Faltam R$ 0,00</span><button type="button" class="orc-lim" id="orcEdit" aria-label="Alterar limite">de <b id="limTxt">R$ 0,00</b> ✎</button></div>
+          <div class="orc-txt"><span><span id="falta">Faltam R$ 0,00</span><span class="pct" id="pct" hidden></span></span><button type="button" class="orc-lim" id="orcEdit" aria-label="Alterar limite">de <b id="limTxt">R$ 0,00</b> ✎</button></div>
           <div class="barra"><i id="barra"></i></div>
         </div>
         <div class="orc-edit" id="orcForm" hidden>
@@ -148,6 +153,8 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
       </div>
     </form>
 
+    <p class="previa" id="previa" aria-live="polite"></p>
+
     <div class="acoes" id="acoes">
       <button class="btn incluir" id="incluir" type="submit" form="form" disabled>Incluir</button>
       <button class="btn nova" id="nova" type="button">Nova compra</button>
@@ -161,7 +168,7 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
   <div class="lista">
     <ol class="cupom" id="cupom"></ol>
     <p class="vazio" id="vazio">Digite o valor, ajuste a quantidade e toque em <b>Incluir</b>.<br>O último produto incluído aparece sempre no topo da lista.</p>
-    <p class="versao">Versão 6</p>
+    <p class="versao">Versão 7</p>
   </div>
 </div>
 
@@ -198,11 +205,42 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
   const valor=$('valor'),qtd=$('qtd'),cupom=$('cupom');
   let itens=[],cents=0,ultimoRemovido=null,timer=null;
 
-  try{const s=JSON.parse(localStorage.getItem(KEY)||'[]');if(Array.isArray(s))itens=s}catch(e){}
+  // Carrega e valida a lista salva: mantém só itens válidos, corrige quantidades
+  const MAXV=99999999,MAXQ=999;
+  function itemValido(x){
+    if(!x||typeof x!=='object')return null;
+    const v=Number(x.v);
+    if(!Number.isFinite(v)||v<=0||v>MAXV)return null;
+    let q=Number(x.q);
+    q=Number.isFinite(q)?Math.round(q):1;
+    return{v:Math.round(v),q:Math.min(MAXQ,Math.max(1,q))};
+  }
+  try{
+    const bruto=localStorage.getItem(KEY);
+    if(bruto){
+      let s=null;
+      try{s=JSON.parse(bruto)}catch(e){}
+      if(Array.isArray(s)){
+        itens=s.map(itemValido).filter(Boolean);
+        if(JSON.stringify(itens)!==bruto)localStorage.setItem(KEY,JSON.stringify(itens));
+      }else{
+        localStorage.setItem(KEY+'.corrompido',bruto);
+        localStorage.setItem(KEY,'[]');
+      }
+    }
+  }catch(e){}
   const salvar=()=>{try{localStorage.setItem(KEY,JSON.stringify(itens))}catch(e){}};
 
   // Valor digitado como caixa registradora: 1 0 9 0 -> R$ 10,90
-  function pintaValor(){valor.value=brl(cents);$('incluir').disabled=cents===0}
+  const arredonda=c=>Math.ceil(c/10)*10;
+  let totAtual=0;
+  function previa(){
+    const el=$('previa');
+    if(!cents){el.textContent='';return}
+    const q=getQ(),sub=cents*q;
+    el.innerHTML=`${q} × ${brl(cents)} = <b>${brl(arredonda(sub))}</b> · total ficará <b>${brl(arredonda(totAtual+sub))}</b>`;
+  }
+  function pintaValor(){valor.value=brl(cents);$('incluir').disabled=cents===0;previa()}
   valor.addEventListener('input',()=>{
     const d=valor.value.replace(/\D/g,'').replace(/^0+/,'').slice(0,8);
     cents=d?parseInt(d,10):0;pintaValor();
@@ -210,11 +248,12 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
   });
   valor.addEventListener('focus',()=>requestAnimationFrame(()=>{const L=valor.value.length;valor.setSelectionRange(L,L)}));
 
-  const getQ=()=>Math.max(1,Math.min(999,parseInt(qtd.value,10)||1));
-  $('mais').onclick=()=>{qtd.value=Math.min(999,getQ()+1)};
-  $('menos').onclick=()=>{qtd.value=Math.max(1,getQ()-1)};
+  function getQ(){return Math.max(1,Math.min(999,parseInt(qtd.value,10)||1))}
+  $('mais').onclick=()=>{qtd.value=Math.min(999,getQ()+1);previa()};
+  $('menos').onclick=()=>{qtd.value=Math.max(1,getQ()-1);previa()};
+  qtd.addEventListener('input',previa);
   qtd.addEventListener('focus',()=>qtd.select());
-  qtd.addEventListener('blur',()=>{qtd.value=getQ()});
+  qtd.addEventListener('blur',()=>{qtd.value=getQ();previa()});
 
   function render(novo){
     let tot=0,un=0;
@@ -229,17 +268,21 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
       cupom.prepend(li);
     });
     $('total').textContent=brl(Math.ceil(tot/10)*10);
+    totAtual=tot;
     orcamento(tot);
+    previa();
     $('count').innerHTML=`${itens.length} ${itens.length===1?'item':'itens'}<br>${un} ${un===1?'unidade':'unidades'}`;
     $('vazio').hidden=itens.length>0;cupom.hidden=itens.length===0;
   }
 
   $('form').addEventListener('submit',e=>{
     e.preventDefault();if(!cents)return;
+    cancelaDesfazer();
     itens.push({v:cents,q:getQ()});salvar();
     cents=0;pintaValor();qtd.value=1;render(true);valor.focus({preventScroll:true});window.scrollTo(0,0);
   });
 
+  function cancelaDesfazer(){ultimoRemovido=null;clearTimeout(timer);$('aviso').hidden=true}
   function aviso(t){$('avisoTxt').textContent=t;$('aviso').hidden=false;clearTimeout(timer);timer=setTimeout(()=>{$('aviso').hidden=true;ultimoRemovido=null},5000)}
   function remover(i){ultimoRemovido={tipo:'item',i,it:itens[i]};itens.splice(i,1);salvar();render();aviso('Item removido')}
   $('desfazer').onclick=()=>{
@@ -274,28 +317,33 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
   $('editMenos').onclick=()=>{eQtd.value=Math.max(1,getEQ()-1)};
   eQtd.addEventListener('focus',()=>eQtd.select());
   eQtd.addEventListener('blur',()=>{eQtd.value=getEQ()});
-  $('editSalvar').onclick=()=>{if(eIdx<0||!eCents)return;itens[eIdx]={v:eCents,q:getEQ()};salvar();fechaEdicao();render()};
+  $('editSalvar').onclick=()=>{if(eIdx<0||!eCents)return;cancelaDesfazer();itens[eIdx]={v:eCents,q:getEQ()};salvar();fechaEdicao();render()};
   $('editExcluir').onclick=()=>{if(eIdx<0)return;const i=eIdx;fechaEdicao();remover(i)};
   $('editCancelar').onclick=fechaEdicao;$('fundo').onclick=fechaEdicao;
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&eIdx>=0)fechaEdicao()});
 
   // Limite de gasto
   const LKEY=KEY+'.limite';
-  let lim=0,limCents=0,totAtual=0;
-  try{lim=parseInt(localStorage.getItem(LKEY)||'0',10)||0}catch(e){}
+  let lim=0,limCents=0;
+  try{
+    const l=Number(localStorage.getItem(LKEY)||0);
+    if(Number.isInteger(l)&&l>0&&l<=999999999)lim=l;
+    else localStorage.removeItem(LKEY);
+  }catch(e){}
   const limInput=$('limite');
   function orcamento(tot){
-    totAtual=tot;
     const editando=!$('orcForm').hidden;
     $('orcBtn').hidden=lim>0||editando;
     $('orcInfo').hidden=!(lim>0)||editando;
     if(!lim)return;
     const arred=Math.ceil(tot/10)*10,resto=lim-arred,f=$('falta'),b=$('barra'),p=arred/lim;
-    f.textContent=resto>=0?'Faltam '+brl(resto):'Passou '+brl(-resto);
-    f.classList.toggle('estouro',resto<0);
+    const nivel=p>=1?'estouro':p>=0.9?'alerta':p>=0.8?'atencao':'';
+    f.textContent=resto>0?'Faltam '+brl(resto):resto===0?'Limite atingido':'Passou '+brl(-resto);
+    f.classList.toggle('estouro',p>=1);
+    const pc=$('pct');pc.hidden=!nivel;pc.className='pct '+nivel;pc.textContent=Math.floor(p*100)+'%';
     $('limTxt').textContent=brl(lim);
     b.style.width=Math.min(100,p*100)+'%';
-    b.className=resto<0?'estouro':p>=0.9?'alerta':'';
+    b.className=nivel;
   }
   function abreLim(){
     limCents=lim;limInput.value=brl(limCents);
