@@ -112,14 +112,47 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .excluir{background:transparent;color:var(--danger);border:2px solid color-mix(in srgb,var(--danger) 55%,transparent);font-size:16px;padding:11px 16px}
 .excluir:active{background:color-mix(in srgb,var(--danger) 12%,transparent)}
 .versao{text-align:center;color:var(--muted);font-size:12px;opacity:.7;margin:16px 0 0;font-family:var(--num)}
+.abas{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:4px}
+.abas button{border:0;border-radius:9px;padding:9px 6px;background:transparent;color:var(--muted);font-family:var(--ui);font-weight:700;font-size:15px;cursor:pointer}
+.abas button[aria-selected="true"]{background:var(--display);color:var(--display-ink)}
+.abas button:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
+.so-comparar{display:none}
+.app.modo-comparar .so-comparar{display:flex}
+.app.modo-comparar .so-somar{display:none!important}
+.comparar{flex-direction:column;gap:12px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:12px 32px}
+.cmp-ajuda{margin:0;color:var(--muted);font-size:14px;line-height:1.45}
+.cmp-lista{display:flex;flex-direction:column;gap:10px}
+.cmp-item{background:var(--paper);border:2px solid var(--line);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:10px}
+.cmp-item.melhor{border-color:var(--accent)}
+.cmp-cab{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.cmp-cab b{font-size:16px}
+.selo{font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;background:var(--accent);color:var(--accent-ink);border-radius:999px;padding:3px 9px}
+.cmp-rem{background:transparent;border:0;color:var(--muted);font-size:14px;font-weight:600;cursor:pointer;padding:4px}
+.cmp-campos{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) auto;gap:8px;align-items:end}
+.cmp-campos label{display:flex;flex-direction:column;gap:4px;font-size:11px;font-weight:600;color:var(--muted);letter-spacing:.06em;text-transform:uppercase;min-width:0}
+.cmp-campos input,.cmp-campos select{min-width:0;width:100%;font-family:var(--num);font-size:18px;font-weight:700;padding:9px 10px;border:2px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font-variant-numeric:tabular-nums}
+.cmp-campos input{text-align:right}
+.cmp-campos select{font-family:var(--ui);font-size:16px;padding:9px 6px}
+.cmp-campos input:focus,.cmp-campos select:focus{outline:none;border-color:var(--accent)}
+.cmp-unit{font-family:var(--num);font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums}
+.cmp-unit b{color:var(--ink);font-size:16px}
+.cmp-acoes{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.cmp-res{background:var(--display);color:var(--display-ink);border-radius:14px;padding:14px 16px;line-height:1.45;font-size:15px}
+.cmp-res:empty{display:none}
+.cmp-res strong{display:block;font-size:20px;margin-bottom:4px}
+.cmp-res .aviso-dim{color:#ffd28a}
 @media (prefers-reduced-motion:reduce){.item.novo,.sheet-in{animation:none}}
 </style>
 
 </head>
 <body>
-<div class="app">
+<div class="app" id="app">
   <div class="top">
-    <div class="visor" aria-live="polite">
+    <div class="abas" role="tablist">
+      <button type="button" role="tab" id="abaSomar" aria-selected="true">Somar</button>
+      <button type="button" role="tab" id="abaComparar" aria-selected="false">Comparar preço</button>
+    </div>
+    <div class="visor so-somar" aria-live="polite">
       <div class="linha">
         <div><small>Total arredondado</small><div class="total" id="total">R$ 0,00</div></div>
         <div class="count" id="count">0 itens</div>
@@ -138,7 +171,7 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
       </div>
     </div>
 
-    <form class="entrada" id="form" autocomplete="off">
+    <form class="entrada so-somar" id="form" autocomplete="off">
       <div class="campo">
         <label for="valor">Valor</label>
         <input id="valor" size="1" inputmode="numeric" value="R$ 0,00" aria-label="Valor do produto">
@@ -153,23 +186,33 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
       </div>
     </form>
 
-    <p class="previa" id="previa" aria-live="polite"></p>
+    <p class="previa so-somar" id="previa" aria-live="polite"></p>
 
-    <div class="acoes" id="acoes">
+    <div class="acoes so-somar" id="acoes">
       <button class="btn incluir" id="incluir" type="submit" form="form" disabled>Incluir</button>
       <button class="btn nova" id="nova" type="button">Nova compra</button>
     </div>
-    <div class="confirma" id="confirma" hidden>
+    <div class="confirma so-somar" id="confirma" hidden>
       <span>Zerar a compra?</span>
       <div><button type="button" id="nao">Cancelar</button><button type="button" class="sim" id="sim">Zerar</button></div>
     </div>
   </div>
 
-  <div class="lista">
+  <div class="lista so-somar">
     <ol class="cupom" id="cupom"></ol>
     <p class="vazio" id="vazio">Digite o valor, ajuste a quantidade e toque em <b>Incluir</b>.<br>O último produto incluído aparece sempre no topo da lista.</p>
-    <p class="versao">Versão 7</p>
+    <p class="versao">Versão 8</p>
   </div>
+
+  <section class="comparar so-comparar" id="comparar">
+    <p class="cmp-ajuda">Informe preço e tamanho de cada embalagem. O app calcula quanto custa cada uma pela mesma medida.</p>
+    <div class="cmp-lista" id="cmpLista"></div>
+    <div class="cmp-acoes">
+      <button type="button" class="btn nova" id="cmpAdd">+ Produto</button>
+      <button type="button" class="btn nova" id="cmpLimpar">Limpar</button>
+    </div>
+    <div class="cmp-res" id="cmpRes" aria-live="polite"></div>
+  </section>
 </div>
 
 <div class="fundo" id="fundo" hidden></div>
@@ -277,6 +320,7 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 
   $('form').addEventListener('submit',e=>{
     e.preventDefault();if(!cents)return;
+    try{navigator.vibrate&&navigator.vibrate(35)}catch(e){}
     cancelaDesfazer();
     itens.push({v:cents,q:getQ()});salvar();
     cents=0;pintaValor();qtd.value=1;render(true);valor.focus({preventScroll:true});window.scrollTo(0,0);
@@ -360,6 +404,69 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
   $('orcBtn').onclick=abreLim;$('orcEdit').onclick=abreLim;
   $('limOk').onclick=()=>{lim=limCents;try{localStorage.setItem(LKEY,String(lim))}catch(e){}fechaLim()};
   $('limTirar').onclick=()=>{lim=0;try{localStorage.removeItem(LKEY)}catch(e){}fechaLim()};
+  // Abas
+  const app=$('app');
+  function aba(comparar){
+    app.classList.toggle('modo-comparar',comparar);
+    $('abaSomar').setAttribute('aria-selected',String(!comparar));
+    $('abaComparar').setAttribute('aria-selected',String(comparar));
+    window.scrollTo(0,0);
+  }
+  $('abaSomar').onclick=()=>aba(false);
+  $('abaComparar').onclick=()=>aba(true);
+
+  // Comparador de custo-benefício
+  const UN={g:{d:'massa',f:1},kg:{d:'massa',f:1000},ml:{d:'volume',f:1},L:{d:'volume',f:1000},cm:{d:'comp',f:1},m:{d:'comp',f:100},un:{d:'un',f:1}};
+  const REF={massa:{u:'kg',f:1000},volume:{u:'L',f:1000},comp:{u:'m',f:100},un:{u:'unidade',f:1}};
+  const LET='ABCDEF';
+  let cmp=[{p:0,q:'',u:'g'},{p:0,q:'',u:'g'}];
+  const numQ=s=>{s=String(s).trim();if(s.includes(','))s=s.replace(/\./g,'').replace(',','.');const n=parseFloat(s);return isFinite(n)&&n>0?n:0};
+  function desenhaCmp(){
+    const L=$('cmpLista');L.innerHTML='';
+    cmp.forEach((c,i)=>{
+      const d=document.createElement('div');d.className='cmp-item';d.dataset.i=i;
+      d.innerHTML=`<div class="cmp-cab"><b>Produto ${LET[i]}</b><span class="selo" hidden>Melhor</span>${cmp.length>2?'<button type="button" class="cmp-rem">Remover</button>':''}</div>
+      <div class="cmp-campos">
+        <label>Preço<input class="cp" inputmode="numeric" size="1" value="${brl(c.p)}"></label>
+        <label>Tamanho<input class="cq" inputmode="decimal" size="1" placeholder="0" value="${c.q}"></label>
+        <label>Medida<select class="cu">${Object.keys(UN).map(u=>`<option${u===c.u?' selected':''}>${u}</option>`).join('')}</select></label>
+      </div>
+      <div class="cmp-unit"></div>`;
+      const cp=d.querySelector('.cp'),cq=d.querySelector('.cq'),cu=d.querySelector('.cu');
+      cp.addEventListener('input',()=>{const s=cp.value.replace(/\D/g,'').replace(/^0+/,'').slice(0,8);c.p=s?parseInt(s,10):0;cp.value=brl(c.p);requestAnimationFrame(()=>{const n=cp.value.length;cp.setSelectionRange(n,n)});calcCmp()});
+      cp.addEventListener('focus',()=>requestAnimationFrame(()=>{const n=cp.value.length;cp.setSelectionRange(n,n)}));
+      cq.addEventListener('input',()=>{c.q=cq.value;calcCmp()});
+      cu.addEventListener('change',()=>{c.u=cu.value;calcCmp()});
+      const r=d.querySelector('.cmp-rem');if(r)r.onclick=()=>{cmp.splice(i,1);desenhaCmp()};
+      L.appendChild(d);
+    });
+    $('cmpAdd').hidden=cmp.length>=6;
+    calcCmp();
+  }
+  function calcCmp(){
+    const els=[...document.querySelectorAll('.cmp-item')];
+    const val=cmp.map((c,i)=>{const q=numQ(c.q);if(!c.p||!q)return null;const u=UN[c.u];const base=q*u.f;return{i,d:u.d,porRef:c.p/base*REF[u.d].f}});
+    const ok=val.filter(Boolean);
+    const dims=new Set(ok.map(v=>v.d));
+    els.forEach((el,i)=>{
+      const v=val[i];el.classList.remove('melhor');el.querySelector('.selo').hidden=true;
+      el.querySelector('.cmp-unit').innerHTML=v?`<b>${brl(Math.round(v.porRef))}</b> por ${REF[v.d].u}`:'Preencha preço e tamanho';
+    });
+    const res=$('cmpRes');
+    if(ok.length<2){res.innerHTML='';return}
+    if(dims.size>1){res.innerHTML='<span class="aviso-dim">As medidas não são comparáveis (ex.: gramas com litros). Use o mesmo tipo de medida em todos os produtos.</span>';return}
+    const ord=ok.slice().sort((a,b)=>a.porRef-b.porRef),m=ord[0],seg=ord[1];
+    const empate=Math.abs(seg.porRef-m.porRef)/seg.porRef<0.005;
+    if(empate){res.innerHTML=`<strong>Empate</strong>Os produtos custam praticamente o mesmo por ${REF[m.d].u}.`;return}
+    els[m.i].classList.add('melhor');els[m.i].querySelector('.selo').hidden=false;
+    const pct=(1-m.porRef/seg.porRef)*100;
+    const pior=ord[ord.length-1],pctP=(1-m.porRef/pior.porRef)*100;
+    res.innerHTML=`<strong>Produto ${LET[m.i]} vale mais a pena</strong>Sai ${pct.toLocaleString('pt-BR',{maximumFractionDigits:1})}% mais barato por ${REF[m.d].u} que o produto ${LET[seg.i]}`+
+      (ord.length>2?`, e ${pctP.toLocaleString('pt-BR',{maximumFractionDigits:1})}% mais barato que o pior (produto ${LET[pior.i]}).`:'.');
+  }
+  $('cmpAdd').onclick=()=>{const u=cmp[cmp.length-1].u;cmp.push({p:0,q:'',u});desenhaCmp()};
+  $('cmpLimpar').onclick=()=>{cmp=[{p:0,q:'',u:'g'},{p:0,q:'',u:'g'}];desenhaCmp()};
+  desenhaCmp();
 
   pintaValor();render();
 })();

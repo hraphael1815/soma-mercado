@@ -1,5 +1,5 @@
 // Ao publicar uma nova versão, aumente o número abaixo.
-const VERSAO = 'soma-mercado-v7';
+const VERSAO = 'soma-mercado-v8';
 const ARQUIVOS = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './icon-maskable-512.png'];
 const FONTES_CSS = 'https://fonts.googleapis.com/css2?family=Figtree:wght@500;600;700&family=JetBrains+Mono:wght@500;700&display=swap';
 const ehFonte = u => u.host === 'fonts.googleapis.com' || u.host === 'fonts.gstatic.com';
